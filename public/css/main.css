@@ -1,0 +1,264 @@
+img{border:none;}
+textarea,input,button,select{outline:none; border:none; resize: none;}
+textarea:focus, input:focus, button:focus{outline:none; border:none;}
+textarea:active, input:active, button:active{outline:none;border:none;}
+a:hover {outline: none;}
+.btn.submit:focus {
+    outline-style: none;
+}
+article, aside, details, figcaption, figure, 
+footer, header, hgroup, menu, nav, section, main {
+	display: block;
+}
+label{margin:0px;}
+ol, ul {
+	list-style: none;
+}
+blockquote, q {
+	quotes: none;
+}
+blockquote:before, blockquote:after,
+q:before, q:after {
+	content: '';
+	content: none;
+}
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+input::-webkit-calendar-picker-indicator {
+  color: transparent;
+  opacity: 1;
+  background:  url("../img/i19.png") no-repeat center;
+  background-size: contain;
+}
+*{
+	box-sizing: border-box;
+	margin:0;
+	padding:0;
+}
+body {
+	font-family: "Alegreya", serif;
+	font-size:18px;
+    background: linear-gradient(180deg, #f4f8fb 0%, #e9f2fa 100%);
+    min-height: 100vh;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+::-webkit-scrollbar-thumb {
+    background-color: rgba(0,0,0,0.1);
+    border-radius: 10px;
+}
+
+.navbar-brand i {
+    color: #ffe082;
+}
+
+.hover-glow:hover {
+    box-shadow: 0 0 15px rgba(0, 123, 255, 0.25);
+    transform: translateY(-2px);
+    transition: 0.3s ease;
+}
+
+/* Timeline styles */
+.timeline {
+    border-left: 3px solid #c7e6c7;
+}
+.timeline-item {
+    position: relative;
+}
+.timeline-dot {
+    position: absolute;
+    left: -9px;
+    top: 6px;
+    width: 14px;
+    height: 14px;
+    background-color: #28a745;
+    border-radius: 50%;
+    box-shadow: 0 0 4px rgba(0,0,0,0.1);
+}
+
+/* Probability line */
+.status-line .line-bg {
+    height: 6px;
+    border-radius: 3px;
+    background-color: #e0e0e0;
+    overflow: hidden;
+}
+.status-line .line-fill {
+    height: 6px;
+    background: linear-gradient(90deg, #00b4d8, #0096c7);
+    transition: width 0.4s ease;
+}
+
+
+/* Dashboard */
+
+.dashboard .card-body .today h6 a,
+.dashboard .timeline-content h6 a.text-success {
+	text-decoration:none;
+}
+
+
+/* ====== Patient profile block ====== */
+.patient-avatar {
+  position: relative;
+  display: inline-block;
+}
+.patient-avatar img {
+  object-fit: cover;
+  transition: transform .3s ease;
+}
+.patient-avatar:hover img {
+  transform: scale(1.05);
+}
+.status-indicator {
+  position: absolute;
+  bottom: 8px;
+  right: 14px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 5px rgba(0,0,0,.2);
+}
+.alert-info {
+  background: linear-gradient(90deg,#e0f7ff,#f4faff);
+  border: none;
+  color: #0c5460;
+}
+.btn-primary {
+  background: linear-gradient(135deg,#007bff,#00b4d8);
+  border: none;
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg,#0069d9,#0096c7);
+}
+.btn-success {
+  background: linear-gradient(135deg,#28a745,#9be15d);
+  border: none;
+}
+.btn-success:hover {
+  background: linear-gradient(135deg,#218838,#82d450);
+}
+
+/* ===== Timeline for appointments ===== */
+.timeline {
+    border-left: 3px solid #dee2e6;
+    position: relative;
+}
+.timeline-item {
+    position: relative;
+    padding-left: 20px;
+}
+.timeline-dot {
+    position: absolute;
+    left: -9px;
+    top: 10px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0,0,0,.2);
+}
+.timeline-content {
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+.timeline-content:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px rgba(0,0,0,.1);
+}
+.progress {
+    background-color: #f1f1f1;
+    border-radius: 4px;
+}
+
+/* ===== Calendar / Schedule ===== */
+.calendar-wrapper {
+  background: linear-gradient(180deg,#fdfefe,#f5fbff);
+  border-radius: 16px;
+  border: 1px solid #e0e8f0;
+}
+.calendar-wrapper table th {
+  background-color: #f8f9fa;
+}
+.calendar-wrapper table tbody tr:hover {
+  background-color: #f1f8ff;
+  transition: .2s;
+}
+.modal-content {
+  border-radius: 16px;
+}
+.modal-header {
+  border-bottom: none;
+}
+.modal-footer {
+  border-top: none;
+}
+
+.patient-page .url-style {
+	text-decoration:none;
+	color:#fff;
+}
+
+
+/* ===== Аналіз сторінка ===== */
+.analyze-page {
+  background: linear-gradient(180deg, #f6fbff 0%, #eef7ff 100%);
+}
+
+/* секції */
+.analyze-page section {
+  position: relative;
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+.analyze-page section:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 20px rgba(0,0,0,.1);
+}
+
+/* кнопки */
+.btn-glow {
+  position: relative;
+  overflow: hidden;
+}
+.btn-glow::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -30%;
+  width: 160%;
+  height: 200%;
+  background: rgba(255,255,255,0.25);
+  transform: rotate(25deg);
+  animation: glow-move 2.5s infinite linear;
+}
+@keyframes glow-move {
+  0% {left:-150%;}
+  50% {left:100%;}
+  100% {left:-150%;}
+}
+
+.scan-line {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg,#00b4d8,#90e0ef);
+  animation: scan 4s infinite linear;
+  opacity: 0.7;
+  display: none; /* приховано до кліку */
+}
+.scan-line.green {
+  background: linear-gradient(90deg,#38b000,#70e000);
+}
+.scan-line.orange {
+  background: linear-gradient(90deg,#ffba08,#faa307);
+}
+@keyframes scan {
+  0% {top:-100%;}
+  50% {top:100%;}
+  100% {top:-100%;}
+}

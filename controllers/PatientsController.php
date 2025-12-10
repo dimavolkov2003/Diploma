@@ -1,0 +1,137 @@
+<?php
+
+namespace controllers;
+
+
+class PatientsController extends Controller {
+	
+	public function indexAction() {
+		//
+    }
+
+
+	public function saveAction()
+    {
+        $full_name = trim($_POST['full_name'] ?? '');
+        $birthdate = trim($_POST['birthdate'] ?? '');
+        $gender = trim($_POST['gender'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $notes = trim($_POST['notes'] ?? '');
+
+        if (!$full_name) {
+            die('Ім’я пацієнта обов’язкове.');
+        }
+
+        $patient = \R::dispense('patients');
+        $patient->full_name = $full_name;
+        $patient->birth_date = $birthdate ?: null;
+        $patient->gender = $gender;
+        $patient->phone = $phone;
+        $patient->email = $email;
+        $patient->notes = $notes;
+        $patient->created_at = date('Y-m-d H:i:s');
+
+        try {
+            $id = \R::store($patient);
+            echo "<p>Пацієнта створено</p>";
+            redirect('/');
+            exit;
+        } catch (\Exception $e) {
+            echo "<p>Помилка: {$e->getMessage()}</p>";
+        }
+    }
+
+	public function listAction()
+	{
+		$patients = \R::getAll("
+			SELECT p.*, 
+				   a.sentiment, a.probability, a.date AS last_date
+			FROM patients p
+			LEFT JOIN appointments a ON a.id = (
+				SELECT id FROM appointments 
+				WHERE patient_id = p.id 
+				ORDER BY date DESC LIMIT 1
+			)
+			ORDER BY a.date DESC
+		");
+
+		$countPositive = \R::count('appointments', 'sentiment = ?', ['позитивний']);
+		$countNeutral  = \R::count('appointments', 'sentiment = ?', ['нейтральний']);
+		$countNegative = \R::count('appointments', 'sentiment = ?', ['негативний']);
+
+
+		$ageStats = [
+			'18-30' => ['позитивний' => 0, 'нейтральний' => 0, 'негативний' => 0],
+			'31-45' => ['позитивний' => 0, 'нейтральний' => 0, 'негативний' => 0],
+			'46-60' => ['позитивний' => 0, 'нейтральний' => 0, 'негативний' => 0],
+			'60+'   => ['позитивний' => 0, 'нейтральний' => 0, 'негативний' => 0],
+		];
+
+
+		foreach ($patients as $p) {
+			if (empty($p['birth_date']) || empty($p['sentiment'])) continue;
+
+			// Розрахунок віку
+			$birth = new \DateTime($p['birth_date']);
+			$now = new \DateTime();
+			$age = $birth->diff($now)->y;
+
+			// Визначення вікової групи
+			if ($age <= 30) $group = '18-30';
+			elseif ($age <= 45) $group = '31-45';
+			elseif ($age <= 60) $group = '46-60';
+			else $group = '60+';
+
+			// Інкремент для відповідної групи
+			if (isset($ageStats[$group][$p['sentiment']])) {
+				$ageStats[$group][$p['sentiment']]++;
+			}
+		}
+
+		$critical = array_filter($patients, fn($p) => $p['sentiment'] === 'негативний');
+		usort($critical, fn($a, $b) => $b['probability'] <=> $a['probability']);
+		$critical = array_slice($critical, 0, 10);
+
+		$active = array_filter($patients, fn($p) => !empty($p['last_date']) && strtotime($p['last_date']) > strtotime('-30 days'));
+		$inactive = array_filter($patients, fn($p) => empty($p['last_date']) || strtotime($p['last_date']) <= strtotime('-30 days'));
+
+
+		$this->set(compact(
+			'patients', 'critical', 'active', 'inactive',
+			'countPositive', 'countNeutral', 'countNegative', 'ageStats'
+		));
+		
+
+
+	}
+
+
+	
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
