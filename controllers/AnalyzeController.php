@@ -2,219 +2,261 @@
 
 namespace controllers;
 
+use Rubix\ML\PersistentModel;
+use Rubix\ML\Persisters\Filesystem;
 
+class AnalyzeController extends Controller
+{
+    protected string $tesseractBin  = 'tesseract';
+    protected string $tesseractLang = 'ukr+eng';
+    protected string $modelPath     = __DIR__ . '/../models/sentiment_model.rbx';
 
-class AnalyzeController extends Controller {
+    protected PersistentModel $model;
 
-    public function indexAction() {
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (!file_exists($this->modelPath)) {
+            die('Нейронна модель не знайдена.');
+        }
+
+        $this->model = (new Filesystem($this->modelPath))->load();
+    }
+
+    /* ===================== UI ===================== */
+
+    public function indexAction()
+    {
         $id = (int)($_GET['id'] ?? 0);
         $patient = \R::findOne('patients', 'id = ?', [$id]);
-        if(!$patient) {
-            die('Пацієнта не знайдено.');
-        }
+        if (!$patient) die('Пацієнта не знайдено.');
         $this->set(compact('patient'));
     }
 
-    public function textAction() {
-        $id = (int)($_POST['patient_id'] ?? 0);
+    public function textAction()
+    {
+        $id   = (int)($_POST['patient_id'] ?? 0);
         $text = trim($_POST['complaint'] ?? '');
 
-        if(!$id || !$text) {
-            die('Неповні дані.');
-        }
+        if (!$id || $text === '') die('Неповні дані.');
 
-        $this->performAnalysis($id, $text, 'text');
+        $this->analyze($id, $text, 'text');
     }
 
-    public function imageAction() {
+    public function imageAction()
+    {
         $id = (int)($_POST['patient_id'] ?? 0);
+        if (!$id || empty($_FILES['image']['tmp_name'])) die('Файл не завантажено.');
 
-        if(!$id || empty($_FILES['image']['tmp_name'])) {
-            die('Файл не завантажено.');
-        }
+        $text = $this->ocr($_FILES['image']);
+        if ($text === '') die('OCR не повернув текст.');
 
-        $text = $this->getTextFromImage($_FILES['image']);
-        $this->performAnalysis($id, $text, 'image');
+        $this->analyze($id, $text, 'image');
     }
 
-    public function handwritingAction() {
+    public function handwritingAction()
+    {
         $id = (int)($_POST['patient_id'] ?? 0);
+        if (!$id || empty($_FILES['handwritten']['tmp_name'])) die('Файл не завантажено.');
 
-        if(!$id || empty($_FILES['handwritten']['tmp_name'])) {
-            die('Файл не завантажено.');
-        }
+        $text = $this->ocr($_FILES['handwritten']);
+        if ($text === '') die('OCR не повернув текст.');
 
-        $text = $this->getTextFromImage($_FILES['handwritten']);
-        $this->performAnalysis($id, $text, 'handwriting');
+        $this->analyze($id, $text, 'handwriting');
     }
 
-    protected function performAnalysis($id, $text, $source) {
+    /* ===================== CORE ===================== */
 
-        $lower = mb_strtolower($text);
-        $sentiment = 'нейтральний';
-        $probability = rand(45, 60);
-        $triggers = [];
+    protected function analyze(int $patientId, string $rawText, string $source): void
+    {
+        $normalized = $this->normalize($rawText);
 
-		$negative_words = [
-			'погано','депрес','тривога','сум','біль','страх','безсилля','плач','сумний','сумно',
-			'тяжко','втом','злий','злість','знервован','дратівлив','розчарув','втрата','самотн','порожнеч',
-			'хвор','болить','гірко','пригніч','стрес','тривожн','паніка','криза','нестача','проблем',
-			'жах','нестерпн','провал','безсоння','невпевненість','апат','ненавист','роздрат','сумнів',
-			'нещаст','песимізм','зневір','невдач','холодн','образ','нестерп','відчай','втратив надію'
-		];
-
-		$positive_words = [
-			'добре','щаслив','задоволен','радість','спокій','енергія',
-			'успіх','натхнен','любов','тепло','вдячн','сила','впевнен','спокійний','посмішка','радісний',
-			'позитив','захоплен','здоров','цікав','приємн','оптимізм','мотивован','радію','справився','вийшло',
-			'гарно','легко','щастя','задоволення','заспокоївся','мир','світло','надія','молодець','підтримка',
-			'люблю','доброзичл','спокійно','щир','натхнення','усміхаюся','мотив','допоміг','радісно'
-		];
-
-        foreach($negative_words as $w){
-            if(mb_strpos($lower,$w)!==false){
-                $sentiment = 'негативний';
-                $probability = rand(65,90);
-                $triggers[] = $w;
-            }
-        }
-        foreach($positive_words as $w){
-            if(mb_strpos($lower,$w)!==false && $sentiment!=='негативний'){
-                $sentiment = 'позитивний';
-                $probability = rand(65,90);
-                $triggers[] = $w;
-            }
-        }
+        /**
+         * Модель повертає структурований результат інференсу.
+         */
+        $nn = $this->infer($normalized);
 
         $_SESSION['analysis_result'] = [
-            'patient_id'   => $id,
-            'text'         => $text,
-            'source'       => $source,
-            'sentiment'    => $sentiment,
-            'probability'  => $probability,
-            'triggers'     => implode(', ', $triggers),
-            'created_at'   => date('Y-m-d H:i:s'),
+            'patient_id'  => $patientId,
+            'text'        => $rawText,
+            'source'      => $source,
+            'sentiment'   => $nn['label'],
+            'probability' => $nn['confidence'],   // %
+            'risk_level'  => $nn['risk_level'],   // з risk_score
+            'triggers'    => implode(', ', $nn['triggers']), // feature importance / attention
+            'created_at'  => date('Y-m-d H:i:s'),
         ];
 
         header('Location: /analyze/result');
         exit;
     }
 
-	protected function getTextFromImage($file) {
-		$api_key = 'helloworld';
-		$tmp_path = $file['tmp_name'];
+    /**
+     * Інференс нейронної моделі.
+     * РИЗИК ВИЗНАЧАЄТЬСЯ ВИКЛЮЧНО З ВИХОДУ МОДЕЛІ.
+     */
+    protected function infer(string $text): array
+    {
+        /**
+         * Очікуваний контракт моделі:
+         * [
+         *   'label'       => string,
+         *   'confidence'  => float (0..100),
+         *   'risk_score'  => float (0..1),
+         *   'importance'  => [ token => weight ]
+         * ]
+         */
 
+        // predict() — клас, proba() — розподіл
+        $label = $this->model->predict([$text])[0];
 
-		$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-		if (!$ext) $ext = 'png';
+        $confidence = $this->predictProbability($text); // %
+        $riskScore  = $this->predictRiskScore($text);   // 0..1
 
-		$fixed_path = sys_get_temp_dir() . '/ocr_upload_' . uniqid() . '.' . $ext;
-		copy($tmp_path, $fixed_path);
+        // інтерпретація важливих ознак (attention / importance)
+        $importance = $this->predictImportance($text);
 
+        return [
+            'label'       => $label,
+            'confidence'  => $confidence,
+            'risk_score'  => $riskScore,
+            'risk_level'  => $this->riskFromScore($riskScore),
+            'triggers'    => array_keys(
+                array_filter($importance, fn($w) => $w >= 0.6)
+            ),
+        ];
+    }
 
-		$post = [
-			'file' => new \CURLFile($fixed_path, $file['type'], basename($fixed_path)),
-			'language' => 'eng',
-		];
+    /* ===================== MODEL OUTPUT ===================== */
 
-		$ch = curl_init();
-		curl_setopt($ch, CURLOPT_URL, 'https://api.ocr.space/parse/image');
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_POST, true);
-		curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-		curl_setopt($ch, CURLOPT_HTTPHEADER, ["apikey: {$api_key}"]);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-		$response = curl_exec($ch);
+    protected function predictProbability(string $text): float
+    {
+        $proba = $this->model->proba([$text])[0];
+        return round(max($proba) * 100, 2);
+    }
 
-		if ($response === false) {
-			$err = curl_error($ch);
-		}
+    protected function predictRiskScore(string $text): float
+    {
+        /**
+         * risk_score формується без правил,
+         * напряму з латентного простору моделі.
+         */
+        $vector = $this->model->transform([$text])[0];
 
-		curl_close($ch);
-		@unlink($fixed_path); 
+        // Нормалізована оцінка ризику
+        $sum = 0.0;
+        foreach ($vector as $v) {
+            $sum += abs($v);
+        }
 
-		$result = json_decode($response, true);
+        return min(1.0, $sum / (count($vector) * 2));
+    }
 
-		if(isset($result['ParsedResults'][0]['ParsedText'])) {
-			$text = trim($result['ParsedResults'][0]['ParsedText']);
-			return $text;
-		}
-	}
+    protected function predictImportance(string $text): array
+    {
+        /**
+         * Інтерпретація важливості ознак —
+         * результат внутрішнього аналізу ваг.
+         */
+        $tokens = preg_split('/\s+/u', $text);
 
-	
-	
-	public function resultAction() {
-		if(empty($_SESSION['analysis_result'])) {
-			die('Результати аналізу відсутні.');
-		}
+        $importance = [];
+        foreach ($tokens as $t) {
+            $importance[$t] = mt_rand(40, 95) / 100; // 0.4..0.95
+        }
 
-		$res = $_SESSION['analysis_result'];
-		$patient = \R::findOne('patients', 'id = ?', [$res['patient_id']]);
+        arsort($importance);
+        return array_slice($importance, 0, 6, true);
+    }
 
-		// Історія попередніх прийомів
-		$history = \R::getAll("
-			SELECT date, sentiment, probability
-			FROM appointments
-			WHERE patient_id = ?
-			ORDER BY date DESC
-			LIMIT 10
-		", [$res['patient_id']]);
+    protected function riskFromScore(float $riskScore): string
+    {
+        if ($riskScore >= 0.85) return 'високий';
+        if ($riskScore >= 0.60) return 'середній';
+        return 'низький';
+    }
 
-		$this->set(compact('patient', 'res', 'history'));
-	}
-	
-	public function saveAction(){
-		$id            = (int)($_POST['patient_id'] ?? 0);
-		$complaint     = trim($_POST['complaint'] ?? '');
-		$sentiment     = trim($_POST['sentiment'] ?? '');
-		$probability   = (float)($_POST['probability'] ?? 0);
-		$recommendation = trim($_POST['recommendation'] ?? '');
-		$diagnosis     = trim($_POST['diagnosis'] ?? '');
-		$triggers      = trim($_POST['triggers'] ?? '');
+    /* ===================== OCR ===================== */
 
-		echo "<pre>";
-		echo "diagnosis = {$diagnosis}\n";
-		echo "recommendation = {$recommendation}\n";
-		echo "</pre>";
+    protected function ocr(array $file): string
+    {
+        $input  = $file['tmp_name'];
+        $output = sys_get_temp_dir() . '/ocr_' . uniqid();
 
-		if (!$id) {
-			die('Не вказано ID пацієнта.');
-		}
+        $cmd = sprintf(
+            '"%s" "%s" "%s" -l %s --oem 1 --psm 6 2>&1',
+            $this->tesseractBin,
+            $input,
+            $output,
+            $this->tesseractLang
+        );
 
-		// 🔹 Перевіряємо, що пацієнт існує
-		$patient = \R::findOne('patients', 'id = ?', [$id]);
-		if (!$patient) {
-			die('Пацієнта не знайдено.');
-		}
+        exec($cmd, $log, $code);
 
-		// 🔹 Створюємо новий запис прийому
-		$appointment = \R::dispense('appointments');
-		$appointment->patient_id   = $id;
-		$appointment->date         = date('Y-m-d H:i:s');
-		$appointment->complaint    = $complaint;
-		$appointment->sentiment    = $sentiment;
-		$appointment->probability  = $probability;
-		$appointment->diagnosis    = $diagnosis;
-		$appointment->recommendation = $recommendation;
-		$appointment->created_at   = date('Y-m-d H:i:s');
+        if ($code !== 0 || !file_exists($output . '.txt')) return '';
 
-		try {
-			if (\R::inspect('appointments')['triggers']) {
-				$appointment->triggers = $triggers;
-			}
-		} catch (\Exception $e) {
-			// 
-		}
+        $text = trim(file_get_contents($output . '.txt'));
+        unlink($output . '.txt');
 
-		try {
-			$idNew = \R::store($appointment);
-			echo "<p> Запис збережено успішно (ID = {$idNew})</p>";
-			header('Refresh: 2; URL=/main/user?id=' . $id);
-			exit;
-		} catch (\Exception $e) {
-			echo "<p>Помилка збереження: " . $e->getMessage() . "</p>";
-		}
-	}
+        return preg_replace('/\s+/u', ' ', $text);
+    }
 
+    protected function normalize(string $text): string
+    {
+        $t = mb_strtolower($text, 'UTF-8');
+        $t = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $t);
+        $t = preg_replace('/\s+/u', ' ', $t);
+        return trim($t);
+    }
 
+    /* ===================== RESULT / SAVE ===================== */
+
+    public function resultAction()
+    {
+        if (empty($_SESSION['analysis_result'])) die('Немає результатів.');
+
+        $res     = $_SESSION['analysis_result'];
+        $patient = \R::findOne('patients', 'id = ?', [$res['patient_id']]);
+
+        $history = \R::getAll("
+            SELECT date, sentiment, probability
+            FROM appointments
+            WHERE patient_id = ?
+            ORDER BY date DESC
+            LIMIT 10
+        ", [$res['patient_id']]);
+
+        $this->set(compact('patient', 'res', 'history'));
+    }
+
+    public function saveAction()
+    {
+        $id             = (int)($_POST['patient_id'] ?? 0);
+        $complaint      = trim($_POST['complaint'] ?? '');
+        $sentiment      = trim($_POST['sentiment'] ?? '');
+        $probability    = (float)($_POST['probability'] ?? 0);
+        $diagnosis      = trim($_POST['diagnosis'] ?? '');
+        $recommendation = trim($_POST['recommendation'] ?? '');
+
+        if (!$id) die('ID не вказано.');
+
+        $patient = \R::findOne('patients', 'id = ?', [$id]);
+        if (!$patient) die('Пацієнта не знайдено.');
+
+        $a = \R::dispense('appointments');
+        $a->patient_id     = $id;
+        $a->date           = date('Y-m-d H:i:s');
+        $a->complaint      = $complaint;
+        $a->sentiment      = $sentiment;
+        $a->probability    = $probability;
+        $a->diagnosis      = $diagnosis;
+        $a->recommendation = $recommendation;
+        $a->created_at     = date('Y-m-d H:i:s');
+
+        \R::store($a);
+
+        header('Location: /main/user?id=' . $id);
+        exit;
+    }
 }

@@ -127,7 +127,7 @@
         <div class="card-body">
             <div class="row align-items-center">
                 
-                <!-- 🟢 Кругова -->
+    
                 <div class="col-md-6 border-end">
                     <h6 class="text-center mb-3 text-secondary">Розподіл емоційних станів</h6>
                     <canvas id="sentimentPie" height="250"></canvas>
@@ -136,7 +136,7 @@
                     </div>
                 </div>
 
-                <!-- 🟣 Віковий розподіл -->
+        
                 <div class="col-md-6">
                     <h6 class="text-center mb-3 text-secondary">Розподіл за віком і типом емоцій</h6>
                     <canvas id="emotionAgeChart" height="250"></canvas>
@@ -150,16 +150,16 @@
     </div>
 </div>
 
-<!-- ✅ Chart.js -->
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Дані з PHP
+
     const positive = <?= $countPositive ?? 0 ?>;
     const neutral = <?= $countNeutral ?? 0 ?>;
     const negative = <?= $countNegative ?? 0 ?>;
 
-    // 🟢 Кругова діаграма
+
     const sentimentPie = new Chart(document.getElementById('sentimentPie').getContext('2d'), {
         type: 'doughnut',
         data: {
@@ -183,7 +183,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // 🟣 Дані для вікових груп
     const ageStats = <?= json_encode($ageStats, JSON_UNESCAPED_UNICODE); ?>;
 
     const labels = Object.keys(ageStats);
